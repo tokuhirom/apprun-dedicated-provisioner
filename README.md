@@ -1,5 +1,49 @@
 # apprun-dedicated-provisioner
 
+> [!IMPORTANT]
+> **このツールは非推奨です。公式 CLI [`skr`](https://github.com/sacloud/skr) への移行を推奨します。**
+>
+> さくらインターネット公式の CLI `skr` に AppRun 専有型を定義ファイルでデプロイ・運用する高レベルコマンド `skr apprun-dedicated` が実装され、このツールでできることの大部分が公式実装で行えるようになりました。
+> 今後このリポジトリはメンテナンスされず、アーカイブされる予定です。新規利用は避け、既存の利用者は `skr` へ移行してください。
+>
+> - リポジトリ: https://github.com/sacloud/skr
+> - `skr apprun-dedicated` リファレンス: [docs/manual/apprun-dedicated.md](https://github.com/sacloud/skr/blob/main/docs/manual/apprun-dedicated.md)
+> - チュートリアル: [docs/manual/tutorials/apprun-dedicated.md](https://github.com/sacloud/skr/blob/main/docs/manual/tutorials/apprun-dedicated.md)
+>
+> なお、`skr` 自体も現在開発中のため、コマンドや定義ファイルの形式が変わる可能性があります。利用前に `skr apprun-dedicated --help` と上記ドキュメントを確認してください。
+
+## skr への移行ガイド
+
+### コマンドの対応
+
+| apprun-dedicated-provisioner | skr | 備考 |
+|------------------------------|-----|------|
+| `plan -c apprun.yaml` | `skr apprun-dedicated diff --app app.json` | デプロイ済みの状態との差分を unified diff で表示 |
+| `apply -c apprun.yaml --activate` | `skr apprun-dedicated deploy --app app.json` | バージョン作成・有効化に加え、コンテナが running になるまで待機（`--no-wait` で省略可） |
+| `apply -c apprun.yaml`（有効化なし） | `skr apprun-dedicated-api` の低レベルコマンド | 高レベルの `deploy` は常に有効化まで行います |
+| `versions -c apprun.yaml -a APP` | `skr apprun-dedicated versions --app app.json` | |
+| `activate -c apprun.yaml -a APP` | `skr apprun-dedicated rollback --app app.json` | 既存バージョンへの切り替え |
+| `dump` | `skr apprun-dedicated init <cluster> <application>` | デプロイ済みアプリケーションから定義ファイルを生成 |
+| `diff`（バージョン間の差分） | なし | |
+| — | `skr apprun-dedicated status` / `containers` / `deactivate` / `delete` | skr で新たに使える操作 |
+| `autoScalingGroups` の管理 | `skr apprun-dedicated create-auto-scaling-group` / `delete-auto-scaling-group` | |
+| `loadBalancers` の管理 | `skr apprun-dedicated-api` の低レベルコマンド | 高レベルコマンドの対象外 |
+
+### 設定ファイルの違い
+
+- このツールは 1 つの YAML にクラスタ内の複数アプリケーションを記述しますが、`skr apprun-dedicated` は **1 アプリケーションにつき 1 つの JSON 定義ファイル**を使います。
+- 定義ファイルには `cluster`（クラスタ名）と `name`（アプリケーション名）を書き、その他のフィールド（`cpu`、`memory`、`scalingMode`、`image`、`exposedPorts`、`env` など）は API と同じ camelCase の名前です。
+- `inheritImage` に相当する機能はありません。CI でイメージを更新する場合は、定義ファイルの `image` を書き換えてから `deploy` してください。
+- 既存のアプリケーションは `skr apprun-dedicated init <cluster> <application>` で定義ファイルを生成するのが簡単です（`registryPassword` と `secret: true` の環境変数の値は API から取得できないため、生成後に補ってください）。
+
+### 認証
+
+`skr` はサービスプリンシパルキーまたは API キーをプロファイルとして設定して使います。詳しくは skr の[プロファイルの管理](https://github.com/sacloud/skr/blob/main/docs/manual/c0nfig.md)を参照してください。
+
+---
+
+以下は旧ドキュメントです。
+
 さくらのクラウド AppRun 専有型のアプリケーション設定を YAML ファイルで管理し、同期するツールです。
 
 ## 特徴
